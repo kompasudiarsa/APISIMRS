@@ -1,8 +1,10 @@
 <?php
+// Jhon | 2026-11-29 12:19 WITA | UBAH: rollback RL3.2 ke cadangan sebelum juknis atas permintaan Pasek; bukan pengesahan data laporan.
 namespace App\Services;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 // Jhon | 2026-11-25 21:16 WITA | TAMBAH: RL3.2 versi kegiatan-pelayanan-ranap-v1; helper sumber terisolasi.
+// Jhon | 2026-11-27 13:02 WITA | UBAH: batalkan algoritme sensus 12:51; pulihkan basis v1 sebelum audit selisih komponen.
 class SirsRl32V1Service
 {
     private $kdProfile = 1;
@@ -24,7 +26,7 @@ class SirsRl32V1Service
         if ($value === null) throw new \DomainException((string) $name);
         return $value;
     }
-    
+
     // Jhon | 2026-11-25 21:16 WITA | TAMBAH: getDataRL31RawatInap sesuai controller sumber v1.
     public function getDataRL31RawatInap(Request $request)
     {
