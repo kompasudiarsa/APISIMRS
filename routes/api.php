@@ -25,7 +25,7 @@ Route::prefix('service')
     ->middleware('api.signature')
     ->group(function () {
         // Jhon | 2026-11-30 11:39 WITA | TAMBAH: sumber surat kontrol terisolasi dari backend lama, tetap api.signature dan throttle.
-        Route::get('/monitoring/surat-kontrol/{resource}', [\App\Http\Controllers\Api\Service\MonitoringSuratKontrolController::class, 'show'])->where('resource','riwayat|poli|dokter|jadwal')->middleware('throttle:60,1');
+        Route::get('/monitoring/surat-kontrol/{resource}', [\App\Http\Controllers\Api\Service\MonitoringSuratKontrolController::class, 'show'])->where('resource','riwayat|poli|dokter|jadwal|registrasi-gap')->middleware('throttle:60,1');
         // Jhon | 2026-11-25 19:41 WITA | TAMBAH: API laporan RL dalam proteksi signature existing.
         Route::get('/sirs/rl', [\App\Http\Controllers\Api\Service\SirsRlReportController::class, 'index']);
         Route::get('/sirs/rl/{report}', [\App\Http\Controllers\Api\Service\SirsRlReportController::class, 'show'])->middleware('throttle:30,1');

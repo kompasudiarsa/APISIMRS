@@ -10,6 +10,7 @@ class MonitoringSuratKontrolController extends Controller
     public function show(Request $r,string $resource,MonitoringSuratKontrolService $s)
     {
         $rules=[
+            'registrasi-gap'=>['dari'=>'required|date_format:Y-m-d','sampai'=>'required|date_format:Y-m-d|after_or_equal:dari|before_or_equal:'.date('Y-m-d',strtotime((string)$r->input('dari').' +30 days')),'mode'=>'required|in:TANPA_RESERVASI,TANPA_SURAT','page'=>'nullable|integer|min:1|max:100000'],
             'riwayat'=>['dari'=>'required|date_format:Y-m-d','sampai'=>'required|date_format:Y-m-d|after_or_equal:dari','kategori'=>'required|in:tglentri,tglreservasi','isAllPeriode'=>'nullable|in:undefined,false,0'],
             'poli'=>['query'=>'nullable|string|max:120','semua'=>'nullable|boolean'],
             'dokter'=>['name'=>'nullable|string|max:120','limit'=>'nullable|integer|min:1|max:1000'],
@@ -18,7 +19,7 @@ class MonitoringSuratKontrolController extends Controller
         if (!isset($rules[$resource])) return response()->json(['metaData'=>['code'=>404,'message'=>'Layanan tidak ditemukan.']],404);
         $validator=Validator::make($r->all(),$rules[$resource]);
         if ($validator->fails()) return response()->json(['metaData'=>['code'=>422,'message'=>'Parameter surat kontrol tidak valid.'],'errors'=>$validator->errors()],422);
-        $methods=['riwayat'=>'history','poli'=>'rooms','dokter'=>'doctors','jadwal'=>'schedules'];
+        $methods=['registrasi-gap'=>'registrationGaps','riwayat'=>'history','poli'=>'rooms','dokter'=>'doctors','jadwal'=>'schedules'];
         try {return response()->json(['metaData'=>['code'=>200,'message'=>'Success'],'response'=>$s->{$methods[$resource]}($validator->validated())])->header('Cache-Control','private, no-store');}
         catch (\Throwable $e) {
             // Jangan mencatat exception SQL, binding, identitas pasien atau kredensial.

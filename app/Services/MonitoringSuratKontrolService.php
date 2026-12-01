@@ -96,6 +96,37 @@ class MonitoringSuratKontrolService
         });
     }
 
+    // Jhon | 2026-11-30 23:30 WITA | TAMBAH: mode terisolasi bersumber registrasi RJ BPJS; NOT EXISTS tidak menggandakan baris.
+    public function registrationGaps(array $v): array
+    {
+        $departments=$this->setting('kdDepartemenRawatJalanFix');
+        $q=$this->db()->table('pasiendaftar_t as pd')
+            ->join('ruangan_m as ru','ru.id','=','pd.objectruanganlastfk')
+            ->join('pasien_m as ps','ps.id','=','pd.nocmfk')
+            ->join('kelompokpasien_m as kp','kp.id','=','pd.objectkelompokpasienlastfk')
+            ->where('pd.kdprofile',1)->where('pd.statusenabled',true)->where('ru.kdprofile',1)->where('ps.kdprofile',1)->where('kp.kdprofile',1)
+            ->whereIn('ru.objectdepartemenfk',$departments)->where('kp.kelompokpasien','ilike','BPJS')
+            ->where('pd.tglregistrasi','>=',$v['dari'].' 00:00:00')->where('pd.tglregistrasi','<',date('Y-m-d',strtotime($v['sampai'].' +1 day')).' 00:00:00');
+        $mode=$v['mode'];
+        $q->whereNotExists(function($sub)use($mode){
+            $sub->select(DB::raw('1'))->from('antrianpasienregistrasi_t as gap_apr')
+                ->where('gap_apr.kdprofile',1)->where('gap_apr.statusenabled',true)
+                ->whereColumn('gap_apr.nocmfk','pd.nocmfk')
+                ->whereRaw('CAST(gap_apr.tglinput AS date) = CAST(pd.tglregistrasi AS date)');
+            if($mode==='TANPA_RESERVASI')$sub->whereNotNull('gap_apr.noreservasi')->where('gap_apr.noreservasi','!=','-')->whereRaw("trim(gap_apr.noreservasi) <> ''");
+            else $sub->where(function($has){
+                $has->whereRaw("trim(coalesce(gap_apr.nosuratkontrol,'')) <> ''")
+                    ->orWhereExists(function($rk){$rk->select(DB::raw('1'))->from('riwayatkontrol_t as gap_rk')->where('gap_rk.kdprofile',1)->whereColumn('gap_rk.antrianpasienregistrasifk','gap_apr.norec')->whereRaw("trim(coalesce(gap_rk.nosurat,'')) <> ''");});
+            });
+        });
+        $total=(clone $q)->count('pd.norec');$page=(int)($v['page'] ?? 1);$size=50;
+        $rows=$q->orderBy('pd.tglregistrasi','desc')->orderBy('pd.norec')->offset(($page-1)*$size)->limit($size)
+            ->get(['pd.norec','pd.noregistrasi','pd.tglregistrasi','pd.isclosing','pd.tglclosing','pd.isasmed','pd.istindakan','ps.nocm','ps.namapasien','ru.namaruangan','pd.objectruanganlastfk']);
+        $episodes=$rows->isEmpty() ? collect() : $this->db()->table('antrianpasiendiperiksa_t')->where('kdprofile',1)->where('statusenabled',true)->whereIn('noregistrasifk',$rows->pluck('norec')->all())->get(['noregistrasifk','objectruanganfk','iscppt_dokter','iskonsul'])->groupBy('noregistrasifk');
+        $rows=$rows->map(function($row)use($episodes){$apds=$episodes->get($row->norec,collect())->filter(function($e)use($row){return (string)$e->objectruanganfk===(string)$row->objectruanganlastfk;})->map(function($e){return (array)$e;})->all();$row->registrasi_status=$this->registrationStatus((array)$row,$apds);return $row;});
+        return ['registrasi'=>$rows,'total'=>$total,'page'=>$page,'per_page'=>$size,'mode'=>$mode];
+    }
+
     public function rooms(array $v): array
     {
         $q=$this->db()->table('ruangan_m')->where('kdprofile',1)->where('statusenabled',true);
