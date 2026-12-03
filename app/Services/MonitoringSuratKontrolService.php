@@ -27,6 +27,8 @@ class MonitoringSuratKontrolService
         $rows=$q->select([
             'rk.norec','apr.norec as norec_apr','apr.norec as antrianpasienregistrasifk',
             'apr.nocmfk','apr.objectpegawaifk','apr.objectruanganfk','apr.buatreservasi','apr.buatsurkon',
+            // Jhon | 2026-12-03 14:56 WITA | TAMBAH: alasan dari bukti reservasi seperti SIMRS; agregasi agar beberapa bukti tidak menggandakan reservasi.
+            DB::raw("(SELECT string_agg(DISTINCT nullif(trim(br.alasan), ''), '; ' ORDER BY nullif(trim(br.alasan), '')) FROM buktireservasi_t br WHERE br.antrianpasienregistrasifk = apr.norec) as alasanreservasi"),
             'rk.nosurat','rk.tglkontrol','rk.tglentry','rk.nosepasal','rk.nokartu',
             'dokter.namalengkap as namadokter','dokter.namalengkap','pasien.nocm','ruang.reportdisplay as poli','ruang.namaruangan',
             'apr.noantrianpoli','apr.noantrian','apr.noreservasi','apr.tanggalreservasi','apr.type','apr.tipepasien','apr.jenis','apr.tglinput','apr.ismobilejkn','kp.kelompokpasien',
@@ -44,7 +46,8 @@ class MonitoringSuratKontrolService
     {
         $active=function($v){return in_array($v,[true,1,'1','true','t'],true);};
         if ($ambiguous) return ['code'=>'AMBIGU','label'=>'Registrasi terkait lebih dari satu; perlu diperiksa','isclosing'=>null];
-        if ($registration===null) return ['code'=>'BELUM_REGISTRASI','label'=>'Belum teregistrasi','isclosing'=>null];
+        // Jhon | 2026-12-03 15:13 WITA | UBAH: label BELUM_REGISTRASI menjadi Belum/Tidak Teregistrasi tanpa mengubah kode atau pencocokan.
+        if ($registration===null) return ['code'=>'BELUM_REGISTRASI','label'=>'Belum/Tidak Teregistrasi','isclosing'=>null];
         $closed=$active($registration['isclosing'] ?? null) || !empty($registration['tglclosing']);
         if ($closed) return ['code'=>'CLOSING','label'=>'Sudah Closing','isclosing'=>true];
         $done=$active($registration['isasmed'] ?? null);$ongoing=$active($registration['istindakan'] ?? null);
