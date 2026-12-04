@@ -24,6 +24,10 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 Route::prefix('service')
     ->middleware('api.signature')
     ->group(function () {
+        // Jhon | 2026-12-04 11:23 WITA | TAMBAH: lookup closing baca-saja dalam proteksi signature; endpoint web memeriksa mapping ruangan355.
+        Route::post('/tools-it/error-pasien-closing', [\App\Http\Controllers\Api\Service\ToolsItClosingController::class, 'search'])->middleware('throttle:30,1');
+        // Jhon | 2026-12-04 11:33 WITA | TAMBAH: update bertanda tangan hanya dari server Tools IT.
+        Route::post('/tools-it/error-pasien-closing/update', [\App\Http\Controllers\Api\Service\ToolsItClosingController::class, 'update'])->middleware('throttle:10,1');
         // Jhon | 2026-11-30 11:39 WITA | TAMBAH: sumber surat kontrol terisolasi dari backend lama, tetap api.signature dan throttle.
         Route::get('/monitoring/surat-kontrol/{resource}', [\App\Http\Controllers\Api\Service\MonitoringSuratKontrolController::class, 'show'])->where('resource','riwayat|poli|dokter|jadwal|registrasi-gap')->middleware('throttle:60,1');
         // Jhon | 2026-11-25 19:41 WITA | TAMBAH: API laporan RL dalam proteksi signature existing.
