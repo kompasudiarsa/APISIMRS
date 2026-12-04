@@ -21,7 +21,7 @@ class ToolsItClosingService
             ->orderBy('pd.tglregistrasi', 'desc')->orderBy('pd.norec')->skip(($page-1)*50)->take(50)->get();
         return ['data'=>$rows->toArray(), 'total'=>$total, 'page'=>$page, 'per_page'=>50, 'tanggal_acuan'=>$today];
     }
-    // Jhon | 2026-12-04 11:33 WITA | TAMBAH: update dua tanggal saja, row lock, snapshot optimistic dan audit satu transaksi.
+    // Jhon | 2026-12-04 11:33 WITA | TAMBAH: update dua tanggal saja, row lock dan snapshot optimistic; audit ditangani monitoring.
     public function update(array $input): array
     {
         $db = DB::connection('pgsql');
@@ -30,18 +30,11 @@ class ToolsItClosingService
             if (!$row || $row->tglclosing !== null || (string)$row->tglregistrasi !== (string)$input['expected_tglregistrasi']
                 || (string)$row->tglpulang !== (string)($input['expected_tglpulang'] ?? '')) throw new \DomainException('STALE_REGISTRATION',409);
             ToolsItClosingDates::validate($row->tglregistrasi, $input['tglpulang'], $input['tglclosing']);
-            $auditId = (string) \Illuminate\Support\Str::uuid();
-            $db->table('tools_it_closing_audits')->insert([
-                'id'=>$auditId, 'registration_norec'=>$row->norec, 'actor_id'=>$input['actor_id'],
-                'old_tglpulang'=>$row->tglpulang, 'old_tglclosing'=>$row->tglclosing,
-                'new_tglpulang'=>$input['tglpulang'], 'new_tglclosing'=>$input['tglclosing'],
-                // Jhon | 2026-12-04 11:38 WITA | UBAH: simpan alasan nyata petugas bersama snapshot dan aktor audit.
-                'reason'=>trim($input['reason']), 'created_at'=>Carbon::now('Asia/Makassar')->format('Y-m-d H:i:s'),
-            ]);
+            // Jhon | 2026-12-04 12:16 WITA | PINDAH: audit berada di monitoring; API hanya transaksi tanggal SIMRS.
             $affected = $db->table('pasiendaftar_t')->where('kdprofile',1)->where('norec',$row->norec)->where('statusenabled',true)->whereNull('tglclosing')
                 ->update(['tglpulang'=>$input['tglpulang'],'tglclosing'=>$input['tglclosing']]);
             if ($affected !== 1) throw new \DomainException('STALE_REGISTRATION',409);
-            return ['updated'=>true, 'audit_id'=>$auditId];
+            return ['updated'=>true];
         });
     }
 }

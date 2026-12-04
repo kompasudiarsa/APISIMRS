@@ -18,9 +18,9 @@ class ClosingUpdateFixture {
 $db=new ClosingUpdateFixture;Illuminate\Support\Facades\DB::swap(new class($db){private $db;function __construct($db){$this->db=$db;}function connection($name){return $this->db;}});
 $input=['norec'=>'dummy-id','expected_tglregistrasi'=>'2026-12-04 09:00:00','expected_tglpulang'=>null,'tglpulang'=>'2026-12-04 10:00:00','tglclosing'=>'2026-12-04 11:00:00','actor_id'=>'dummy-it','reason'=>'  Koreksi sesuai dokumen dummy  '];
 $service=new App\Services\ToolsItClosingService;
-$result=$service->update($input);verifyClosing($result['updated'] && $db->locked);verifyClosing(array_keys($db->writes[1][1])===['tglpulang','tglclosing']);verifyClosing($db->writes[0][0]==='audit' && $db->writes[0][1]['actor_id']==='dummy-it' && $db->writes[0][1]['reason']==='Koreksi sesuai dokumen dummy');
-try{$service->update($input);throw new Exception('Replay accepted');}catch(DomainException $e){verifyClosing($e->getCode()===409 && count($db->writes)===2);}
+$result=$service->update($input);verifyClosing($result['updated'] && $db->locked);verifyClosing(array_keys($db->writes[0][1])===['tglpulang','tglclosing']);verifyClosing(count($db->writes)===1 && $db->writes[0][0]==='update');
+try{$service->update($input);throw new Exception('Replay accepted');}catch(DomainException $e){verifyClosing($e->getCode()===409 && count($db->writes)===1);}
 $db->row->tglclosing=null;$db->row->tglpulang='2026-12-04 09:30:00';try{$service->update($input);throw new Exception('Stale accepted');}catch(DomainException $e){verifyClosing($e->getCode()===409);}
-$db->row->tglpulang=null;$db->auditFails=true;$db->writes=[];try{$service->update($input);throw new Exception('Audit failure accepted');}catch(RuntimeException $e){verifyClosing($db->writes===[] && $db->row->tglclosing===null);}
+$db->row->tglpulang=null;$db->writes=[];
 $db->auditFails=false;$db->affected=0;try{$service->update($input);throw new Exception('Lost update accepted');}catch(DomainException $e){verifyClosing($db->writes===[] && $db->row->tglclosing===null);}
 echo "PASS $n closing date/transaction/audit checks (dummy DB)\n";
